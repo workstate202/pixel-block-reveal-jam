@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixel Block Reveal Jam - Web Demo</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 12px; background: #1f1747; color: #fff; font: 16px/1.5 sans-serif; text-align: center; }
+      h1 { margin: 0 0 10px; font-size: 24px; line-height: 1.3; }
+      h2 { margin: 0 0 6px; font-size: 16px; line-height: 24px; }
+      body { --h: clamp(420px, calc(100vh - 100px), 960px); }
+      #game, #video { position: relative; height: var(--h); width: calc(var(--h) * 9 / 16); max-width: 100%; border-radius: 10px; background: #000; overflow: hidden; }
+      #game { margin: 0 auto; }
+      #video { display: block; object-fit: contain; margin: 0 auto 20px; }
+      #unity-canvas { display: block; width: 100%; height: 100%; background: #1f1f20; }
+      #loading { position: absolute; inset: 0; background: url("media/loading.jpg") center / cover; }
+      #loading-box { position: absolute; left: 8%; right: 8%; bottom: 12%; padding: 14px; border-radius: 10px; background: #140c3c; }
+      #bar { height: 16px; margin-top: 8px; border-radius: 8px; background: #453a86; overflow: hidden; }
+      #bar-full { width: 0; height: 100%; background: #36b32a; }
+      #message { display: none; max-width: 720px; margin: 0 auto 14px; padding: 12px 16px; border-radius: 10px; background: #3a2f7a; }
+      #message p { margin: 0; }
+      #shots { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 8px 0 16px; }
+      #shots img { width: 200px; max-width: 45%; height: auto; border-radius: 8px; }
+      .button { display: inline-block; margin: 8px; padding: 12px 20px; border-radius: 8px; background: #36b32a; color: #fff; font-weight: bold; text-decoration: none; }
+      .no-game #game-column { display: none; }
+      .no-game #message { display: block; }
+      /* Phones: the running game fills the screen. */
+      .mobile.playing #game { position: fixed; inset: 0; z-index: 5; width: 100%; height: 100%; border-radius: 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Pixel Block Reveal Jam</h1>
+    <div id="message">
+      <p id="message-text"></p>
+      <p>To play, open this page in an up to date Chrome, Edge, Firefox or Safari with hardware acceleration turned on. The gameplay video and screenshots are below.</p>
+    </div>
+    <div id="stage">
+      <div id="game-column">
+        <h2>Play the demo</h2>
+        <div id="game">
+          <canvas id="unity-canvas" width="540" height="960" tabindex="-1"></canvas>
+          <div id="loading">
+            <div id="loading-box">
+              <div id="load-text">Loading the game... 0%</div>
+              <div id="bar"><div id="bar-full"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p>
+      <a class="button" href="https://www.youtube.com/watch?v=0uGfFlFfB_Y">Watch on YouTube</a>
+      <!-- APK button: add when the Drive link is ready -->
+    </p>
+    <h2>Gameplay video</h2>
+    <video id="video" src="media/gameplay.mp4" poster="media/shot3.jpg" controls muted autoplay loop playsinline></video>
+    <h2>Screenshots</h2>
+    <div id="shots">
+      <img src="media/shot1.jpg" alt="Home screen">
+      <img src="media/shot2.jpg" alt="Level 1">
+      <img src="media/shot3.jpg" alt="Level 2">
+      <img src="media/shot4.jpg" alt="Level 26">
+      <img src="media/shot5.jpg" alt="Super Fill booster">
+      <img src="media/shot6.jpg" alt="Shop">
+    </div>
+    <script>
+      var $ = function (s) { return document.querySelector(s); };
+      var canvas = $("#unity-canvas");
+      var mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      if (mobile) document.body.classList.add("mobile");
+
+      function showWithoutGame(text) {
+        $("#message-text").textContent = text;
+        document.body.classList.remove("playing");
+        document.body.classList.add("no-game");
+      }
+
+      function hasWebGL2() {
+        try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; }
+      }
+
+      if (!hasWebGL2()) {
+        showWithoutGame("The game cannot start in this browser because WebGL 2 is not available.");
+      } else {
+        var config = {
+          arguments: [],
+          dataUrl: "Build/build.data.unityweb",
+          frameworkUrl: "Build/build.framework.js.unityweb",
+          codeUrl: "Build/build.wasm.unityweb",
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: "YourCompany",
+          productName: "Pixel Block Reveal Jam",
+          productVersion: "1.0",
+          showBanner: function (msg, type) { (type === "error" ? console.error : console.warn)(msg); },
+          // Do not keep the build in the browser database: a blocked database can stall the loading.
+          cacheControl: function () { return "no-store"; }
+        };
+        var script = document.createElement("script");
+        script.src = "Build/build.loader.js";
+        script.onerror = function () { showWithoutGame("The game files could not be downloaded."); };
+        script.onload = function () {
+          createUnityInstance(canvas, config, function (progress) {
+            var percent = Math.round(100 * progress);
+            $("#bar-full").style.width = percent + "%";
+            $("#load-text").textContent = percent < 90 ? "Loading the game... " + percent + "%" : "Starting the game...";
+          }).then(function () {
+            $("#loading").style.display = "none";
+            $("#video").pause();
+            document.body.classList.add("playing");
+          }).catch(function (message) {
+            showWithoutGame("The game could not start: " + message);
+          });
+        };
+        document.body.appendChild(script);
+      }
+    </script>
+  </body>
+</html>
